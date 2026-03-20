@@ -1,0 +1,38 @@
+exports.updateProduct = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { productName, description, productPrice } = req.body;
+
+        // 1. Unpack the files immediately (The "Human" way)
+        // We extract the first file of 'mainImage' and the whole 'subImages' array
+        const mainImageFile = req.files?.['mainImage']?.[0];
+        const subImageFiles = req.files?.['subImages'] || [];
+
+        const product = await ProductModel.findByPk(id);
+        if (!product) return res.status(404).json({ message: 'Product not found' });
+
+        const productData = { productName, description, productPrice };
+
+        // 2. Handle the Main Image
+        if (mainImageFile) {
+            // If we have a new one, delete the old one
+            if (fs.existsSync(product.mainImage)) fs.unlinkSync(product.mainImage);
+            
+            // Set the new path
+            productData.mainImage = mainImageFile.path;
+        }
+
+        // 3. Handle the Sub Images
+        if (subImageFiles.length > 0) {
+            // Just turn the list of files into a list of paths
+            const paths = subImageFiles.map(file => file.path);
+            productData.subImages = JSON.stringify(paths);
+        }
+
+        await ProductModel.update(productData, { where: { id } });
+        res.status(200).json({ message: 'Updated!' });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
